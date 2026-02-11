@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ho una domanda...</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(135deg, #fce3e8 0%, #f7d0d9 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 350px;
+            width: 90%;
+            position: relative;
+            backdrop-filter: blur(10px);
+        }
+
+        h1 { font-size: 24px; margin-bottom: 5px; color: #333; }
+        p { color: #666; margin-bottom: 20px; font-size: 14px; }
+        
+        .question-box {
+            background: #fff8f0;
+            border: 1px solid #eee;
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-size: 16px;
+            color: #444;
+        }
+
+        .btn-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        button {
+            border: none;
+            padding: 10px 25px;
+            border-radius: 50px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            font-weight: bold;
+        }
+
+        .btn-yes { background-color: #333; color: white; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        .btn-no { background-color: #f0f0f0; color: #333; }
+
+        .screen { display: none; }
+        .screen.active { display: block; }
+
+        /* Passcode */
+        .passcode-dots { display: flex; justify-content: center; gap: 10px; margin: 20px 0; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #ccc; }
+        .dot.filled { background: #333; border-color: #333; }
+
+        .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-top: 20px; }
+        .key { font-size: 20px; cursor: pointer; border-radius: 50%; width: 50px; height: 50px; display: flex; justify-content: center; align-items: center; margin: 0 auto; }
+        .key:hover { background: rgba(0,0,0,0.05); }
+
+        /* Timer Blocco */
+        .locked-timer { font-size: 28px; font-weight: bold; color: #d32f2f; margin: 15px 0; font-family: monospace; }
+        .error-msg { color: red; font-size: 12px; height: 15px; margin-bottom: 10px; }
+
+        .gif-container img { width: 100%; border-radius: 10px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="screen-question" class="card screen active">
+        <h1 id="title-name">Hey Pricipessa ❤️</h1>
+        <p>Carlo ha una domanda...</p>
+        <div class="question-box">Passiamo San Valentino insieme? (non puoi dire di no)</div>
+        <div class="btn-container">
+            <button class="btn-yes" onclick="showSuccess()">SI ❤️</button>
+            <button id="main-no-btn" class="btn-no" onclick="handleNoClick()">NO</button>
+        </div>
+        <p id="hint-text" style="font-size: 10px; margin-top: 15px; color: #999;">Sì senza password</p>
+    </div>
+
+    <div id="screen-passcode" class="card screen">
+        <h3>Inserisci la password</h3>
+        <p>4 cifre per inviare "NO"</p>
+        <div class="passcode-dots">
+            <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        </div>
+        <div class="error-msg" id="error-msg"></div>
+        <div class="keypad">
+            <script>
+                for(let i=1; i<=9; i++) document.write(`<div class="key" onclick="pressKey(${i})">${i}</div>`);
+            </script>
+            <div></div><div class="key" onclick="pressKey(0)">0</div><div class="key" onclick="clearPass()">✕</div>
+        </div>
+    </div>
+
+    <div id="screen-locked" class="card screen">
+        <h3 style="color: #d32f2f;">NON DISPONIBILE</h3>
+        <p>Password errata. Riprova tra:</p>
+        <div class="locked-timer" id="countdown">13d 23:59:59</div>
+        <button class="btn-no" onclick="showScreen('screen-question')" style="margin-top: 20px;">Indietro</button>
+    </div>
+
+    <div id="screen-success" class="card screen">
+        <h1>VAMOOOS ❤️</h1>
+        <p>Sapevo che avresti detto sì senza pensarci!
+TI AMO PICCOLINA</p>
+        <div class="gif-container">
+            <img src="https://media.giphy.com/media/l0amJzVHIAfl7jMDos/giphy.gif" alt="Celebration">
+        </div>
+    </div>
+
+    <script>
+        let currentPass = "";
+        let isLocked = false;
+        let timerInterval;
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function handleNoClick() {
+            if (isLocked) {
+                showScreen('screen-locked');
+            } else {
+                showPasscode();
+            }
+        }
+
+        function showPasscode() {
+            currentPass = "";
+            updateDots();
+            document.getElementById('error-msg').innerText = "";
+            showScreen('screen-passcode');
+        }
+
+        function pressKey(num) {
+            if (currentPass.length < 4) {
+                currentPass += num;
+                updateDots();
+                if (currentPass.length === 4) {
+                    setTimeout(() => {
+                        document.getElementById('error-msg').innerText = "Password errata";
+                        setTimeout(() => {
+                            isLocked = true;
+                            // Cambia il testo del bottone No nella home
+                            document.getElementById('main-no-btn').innerText = "NO (bloccato)";
+                            document.getElementById('hint-text').innerText = "Riprova tra 14 giorni per il tasto NO";
+                            startTimer();
+                            showScreen('screen-locked');
+                        }, 600);
+                    }, 200);
+                }
+            }
+        }
+
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            let totalSeconds = (13 * 24 * 60 * 60) + (23 * 60 * 60) + (59 * 60) + 59;
+            
+            timerInterval = setInterval(() => {
+                totalSeconds--;
+                let d = Math.floor(totalSeconds / (24 * 3600));
+                let h = Math.floor((totalSeconds % (24 * 3600)) / 3600);
+                let m = Math.floor((totalSeconds % 3600) / 60);
+                let s = totalSeconds % 60;
+                
+                document.getElementById('countdown').innerText = 
+                    `${d}d ${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            }, 1000);
+        }
+
+        function clearPass() { currentPass = ""; updateDots(); }
+
+        function updateDots() {
+            let dots = document.querySelectorAll('.dot');
+            dots.forEach((dot, index) => {
+                dot.classList.toggle('filled', index < currentPass.length);
+            });
+        }
+
+        function showSuccess() { showScreen('screen-success'); }
+    </script>
+</body>
+</html>
